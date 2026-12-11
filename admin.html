@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Admin - SIAKAD SMP</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --bg: #f8fafc;
+      --text: #1e293b;
+      --muted: #64748b;
+      --white: #ffffff;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Sembunyikan isi halaman sampai verifikasi Admin selesai */
+    body.loading { visibility: hidden; }
+
+    nav {
+      background: var(--primary);
+      color: var(--white);
+      padding: 1rem 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .nav-title { font-weight: 700; font-size: 1.1rem; }
+    .nav-right { display: flex; align-items: center; gap: 1rem; font-size: 0.9rem; }
+    .btn-logout {
+      background: rgba(255,255,255,0.15);
+      color: var(--white);
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 0.4rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-logout:hover { background: var(--danger); border-color: var(--danger); }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 5%; }
+
+    /* Kartu Ringkasan */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: var(--white);
+      padding: 1.35rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .stat-card span { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    .stat-card h2 { font-size: 1.85rem; color: var(--primary); margin-top: 0.35rem; }
+
+    /* Panel Tabel */
+    .panel {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .panel-header h3 { color: var(--primary); font-size: 1.15rem; }
+
+    .toolbar { display: flex; gap: 0.65rem; flex-wrap: wrap; }
+    .search-input {
+      padding: 0.55rem 0.85rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      min-width: 230px;
+    }
+    .btn-refresh {
+      background: var(--primary-light);
+      color: var(--white);
+      border: none;
+      padding: 0.55rem 1rem;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    th, td { padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--border); }
+    th { background: #f1f5f9; color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; }
+    tr:hover td { background: #f8fafc; }
+
+    .wa-link {
+      display: inline-block;
+      background: #dcfce7;
+      color: #166534;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .btn-del {
+      background: #fee2e2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 0.3rem 0.65rem;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .btn-del:hover { background: var(--danger); color: var(--white); }
+
+    .empty-state { text-align: center; padding: 2.5rem; color: var(--muted); }
+  </style>
+</head>
+<body class="loading">
+
+  <nav>
+    <div class="nav-title">SIAKAD SMP &mdash; Panel Admin</div>
+    <div class="nav-right">
+      <span id="admin-name">Memuat...</span>
+      <button class="btn-logout" id="btn-logout">Keluar</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Ringkasan Statistik -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span>Total Pendaftar PPDB</span>
+        <h2 id="stat-total">0</h2>
+      </div>
+      <div class="stat-card">
+        <span>Pendaftar Hari Ini</span>
+        <h2 id="stat-hari-ini">0</h2>
+      </div>
+      <div class="stat-card">
+        <span>Akses Database</span>
+        <h2 style="font-size: 1.2rem; color: var(--success); margin-top: 0.65rem;">Terverifikasi (Admin)</h2>
+      </div>
+    </div>
+
+    <!-- Tabel Daftar Pendaftar PPDB -->
+    <div class="panel">
+      <div class="panel-header">
+        <h3>Daftar Calon Siswa Baru (PPDB)</h3>
+        <div class="toolbar">
+          <input type="text" id="search-box" class="search-input" placeholder="Cari nama atau NISN...">
+          <button class="btn-refresh" id="btn-refresh">Muat Ulang</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Waktu Daftar</th>
+              <th>Nama Lengkap</th>
+              <th>NISN</th>
+              <th>Asal Sekolah</th>
+              <th>WhatsApp Ortu</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-body">
+            <tr><td colspan="7" class="empty-state">Memuat data pendaftar...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // TEMPEL PROJECT URL DAN PUBLISHABLE KEY SUPABASE MILIKMU DI BAWAH INI
+    // =========================================================================
+    const SUPABASE_URL = 'https://yvozpyxlkifglwyuoroj.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nAGAt3dH-2CggYdB2Mmw6Q_FR9_ut5c';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let semuaDataPendaftar = [];
+
+    // Mencegah karakter berbahaya tampil sebagai HTML
+    function amanHtml(teks) {
+      const div = document.createElement('div');
+      div.textContent = teks ?? '-';
+      return div.innerHTML;
+    }
+
+    // Ubah nomor 08xxx menjadi format 628xxx untuk tautan WhatsApp
+    function formatWaLink(nomor) {
+      const bersih = String(nomor || '').replace(/[^0-9]/g, '');
+      if (!bersih) return '#';
+      const internasional = bersih.startsWith('0') ? '62' + bersih.slice(1) : bersih;
+      return 'https://wa.me/' + internasional;
+    }
+
+    // 1. Pastikan pengguna sudah login dan memiliki role 'admin'
+    async function verifikasiAdmin() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      const { data: profil, error } = await db
+        .from('profiles')
+        .select('nama_lengkap, role')
+        .eq('id', user.id)
+        .single();
+
+      if (error || !profil || profil.role !== 'admin') {
+        alert('Akses ditolak. Halaman ini khusus untuk Administrator.');
+        await db.auth.signOut();
+        window.location.href = 'login.html';
+        return;
+      }
+
+      document.getElementById('admin-name').textContent = 'Halo, ' + (profil.nama_lengkap || user.email);
+      document.body.classList.remove('loading');
+      muatDataPendaftar();
+    }
+
+    // 2. Ambil seluruh data dari tabel pendaftar_ppdb
+    async function muatDataPendaftar() {
+      const tbody = document.getElementById('tabel-body');
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Mengambil data dari server...</td></tr>';
+
+      const { data, error } = await db
+        .from('pendaftar_ppdb')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state" style="color:#dc2626;">Gagal memuat data: ' + amanHtml(error.message) + '</td></tr>';
+        return;
+      }
+
+      semuaDataPendaftar = data || [];
+      hitungStatistik(semuaDataPendaftar);
+      tampilkanTabel(semuaDataPendaftar);
+    }
+
+    function hitungStatistik(daftar) {
+      document.getElementById('stat-total').textContent = daftar.length;
+      const hariIni = new Date().toISOString().slice(0, 10);
+      const jumlahHariIni = daftar.filter(item => (item.created_at || '').startsWith(hariIni)).length;
+      document.getElementById('stat-hari-ini').textContent = jumlahHariIni;
+    }
+
+    function tampilkanTabel(daftar) {
+      const tbody = document.getElementById('tabel-body');
+      if (daftar.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Belum ada data pendaftar PPDB.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = daftar.map((item, index) => {
+        const tanggal = item.created_at
+          ? new Date(item.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : '-';
+
+        return `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${amanHtml(tanggal)}</td>
+            <td><strong>${amanHtml(item.nama_lengkap)}</strong></td>
+            <td>${amanHtml(item.nisn)}</td>
+            <td>${amanHtml(item.asal_sd)}</td>
+            <td>
+              <a class="wa-link" href="${formatWaLink(item.no_wa_ortu)}" target="_blank" rel="noopener">
+                ${amanHtml(item.no_wa_ortu)}
+              </a>
+            </td>
+            <td>
+              <button class="btn-del" onclick="hapusPendaftar('${item.id}', '${amanHtml(item.nama_lengkap)}')">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 3. Hapus baris pendaftar (berguna untuk membersihkan data uji coba)
+    async function hapusPendaftar(id, nama) {
+      if (!confirm('Yakin ingin menghapus data pendaftar atas nama "' + nama + '"?')) return;
+
+      const { error } = await db
+        .from('pendaftar_ppdb')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        alert('Gagal menghapus data: ' + error.message);
+        return;
+      }
+      muatDataPendaftar();
+    }
+
+    // Pencarian real-time
+    document.getElementById('search-box').addEventListener('input', function (e) {
+      const kataKunci = e.target.value.toLowerCase();
+      const hasilFilter = semuaDataPendaftar.filter(item =>
+        (item.nama_lengkap || '').toLowerCase().includes(kataKunci) ||
+        (item.nisn || '').toLowerCase().includes(kataKunci) ||
+        (item.asal_sd || '').toLowerCase().includes(kataKunci)
+      );
+      tampilkanTabel(hasilFilter);
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', muatDataPendaftar);
+
+    document.getElementById('btn-logout').addEventListener('click', async function () {
+      await db.auth.signOut();
+      window.location.href = 'login.html';
+    });
+
+    verifikasiAdmin();
+  </script>
+
+</body>
+</html>
