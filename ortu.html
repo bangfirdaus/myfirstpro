@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Orang Tua / Wali - SIAKAD SMP</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --bg: #f8fafc;
+      --text: #1e293b;
+      --muted: #64748b;
+      --white: #ffffff;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    body.loading { visibility: hidden; }
+
+    nav {
+      background: var(--primary);
+      color: var(--white);
+      padding: 1rem 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .nav-title { font-weight: 700; font-size: 1.1rem; }
+    .nav-right { display: flex; align-items: center; gap: 1rem; font-size: 0.9rem; }
+    .btn-logout {
+      background: rgba(255,255,255,0.15);
+      color: var(--white);
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 0.4rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-logout:hover { background: var(--danger); border-color: var(--danger); }
+
+    .container { max-width: 1050px; margin: 0 auto; padding: 2rem 5%; }
+
+    .banner-anak {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .panel {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+      margin-bottom: 1.5rem;
+    }
+    .panel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .panel h3 { color: var(--primary); font-size: 1.15rem; }
+
+    select {
+      padding: 0.55rem 0.85rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.92rem;
+    }
+    .btn {
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      padding: 0.55rem 1rem;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.8rem 0.95rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f1f5f9; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      background: #dbeafe;
+      color: var(--primary);
+    }
+
+    .empty-box {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      padding: 1.25rem;
+      border-radius: 10px;
+    }
+
+    @media print {
+      nav, .no-print { display: none !important; }
+      body { background: #ffffff; }
+      .panel { border: none; box-shadow: none; padding: 0; }
+      th, td { border: 1px solid #94a3b8; }
+    }
+  </style>
+</head>
+<body class="loading">
+
+  <nav>
+    <div class="nav-title">SIAKAD SMP &mdash; Portal Orang Tua / Wali</div>
+    <div class="nav-right">
+      <span id="ortu-name">Memuat...</span>
+      <button class="btn-logout" id="btn-logout">Keluar</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="pesan-belum-tertaut" class="empty-box" style="display:none;">
+      Akun Anda belum ditautkan dengan data siswa. Silakan hubungi Administrator sekolah untuk menghubungkan akun Anda dengan putra/putri Anda.
+    </div>
+
+    <div id="konten-utama" style="display:none;">
+      <!-- Pemilih Data Anak -->
+      <div class="banner-anak">
+        <div>
+          <span style="font-size:0.85rem; color:var(--muted);">Memantau Perkembangan Akademik:</span>
+          <h2 id="nama-anak-aktif" style="color:var(--primary); font-size:1.35rem;">-</h2>
+        </div>
+        <div class="no-print">
+          <select id="select-anak" onchange="gantiAnak()"></select>
+        </div>
+      </div>
+
+      <!-- Seksi 1: Laporan Nilai Rapor -->
+      <div class="panel">
+        <div class="panel-top">
+          <h3>1. Laporan Nilai Rapor</h3>
+          <div class="no-print" style="display:flex; gap:0.6rem;">
+            <select id="filter-semester" onchange="muatDataAnak()">
+              <option value="Ganjil">Semester Ganjil</option>
+              <option value="Genap">Semester Genap</option>
+            </select>
+            <button class="btn" onclick="window.print()">Cetak Rapor</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Mata Pelajaran</th>
+                <th>Tugas</th>
+                <th>UTS</th>
+                <th>UAS</th>
+                <th>Nilai Akhir</th>
+                <th>Predikat</th>
+                <th>Catatan Guru</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-rapor">
+              <tr><td colspan="8" style="text-align:center;">Memuat data rapor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top: 1rem; text-align: right;">
+          Rata-rata Rapor: <strong id="rata-rata-rapor" style="color:var(--primary); font-size:1.1rem;">0</strong>
+        </div>
+      </div>
+
+      <!-- Seksi 2: Riwayat Nilai Ujian CAT -->
+      <div class="panel no-print">
+        <div class="panel-top">
+          <h3>2. Riwayat Nilai Ujian Harian / PTS (CAT)</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Nama Ujian</th>
+                <th>Mata Pelajaran</th>
+                <th>Jawaban Benar</th>
+                <th>Skor</th>
+                <th>Tanggal Ujian</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-cat">
+              <tr><td colspan="6" style="text-align:center;">Memuat riwayat ujian...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // TEMPEL PROJECT URL DAN PUBLISHABLE KEY SUPABASE MILIKMU DI BAWAH INI
+    // =========================================================================
+    const SUPABASE_URL = 'https://yvozpyxlkifglwyuoroj.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nAGAt3dH-2CggYdB2Mmw6Q_FR9_ut5c';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let daftarAnak = [];
+    let siswaTerpilihId = null;
+
+    function amanHtml(teks) {
+      const div = document.createElement('div');
+      div.textContent = teks ?? '-';
+      return div.innerHTML;
+    }
+
+    function hitungPredikat(nilai) {
+      const n = Number(nilai);
+      if (n >= 90) return 'A (Sangat Baik)';
+      if (n >= 80) return 'B (Baik)';
+      if (n >= 70) return 'C (Cukup)';
+      return 'D (Perlu Bimbingan)';
+    }
+
+    async function cekAksesOrtu() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) { window.location.href = 'login.html'; return; }
+
+      const { data: profil } = await db
+        .from('profiles')
+        .select('nama_lengkap, role')
+        .eq('id', user.id)
+        .single();
+
+      if (!profil || profil.role !== 'ortu') {
+        alert('Halaman ini khusus untuk akun Orang Tua / Wali.');
+        window.location.href = 'login.html';
+        return;
+      }
+
+      document.getElementById('ortu-name').textContent = 'Wali Murid: ' + (profil.nama_lengkap || user.email);
+      document.body.classList.remove('loading');
+
+      // Ambil daftar siswa yang tertaut dengan akun orang tua ini
+      const { data: relasi } = await db
+        .from('relasi_ortu_siswa')
+        .select('siswa_id, hubungan')
+        .eq('ortu_id', user.id);
+
+      if (!relasi || relasi.length === 0) {
+        document.getElementById('pesan-belum-tertaut').style.display = 'block';
+        return;
+      }
+
+      const ids = relasi.map(r => r.siswa_id);
+      const { data: profilAnak } = await db
+        .from('profiles')
+        .select('id, nama_lengkap')
+        .in('id', ids);
+
+      daftarAnak = profilAnak || [];
+      if (daftarAnak.length === 0) {
+        document.getElementById('pesan-belum-tertaut').style.display = 'block';
+        return;
+      }
+
+      const selectAnak = document.getElementById('select-anak');
+      selectAnak.innerHTML = daftarAnak.map(a =>
+        `<option value="${a.id}">${amanHtml(a.nama_lengkap)}</option>`
+      ).join('');
+
+      document.getElementById('konten-utama').style.display = 'block';
+      gantiAnak();
+    }
+
+    function gantiAnak() {
+      const select = document.getElementById('select-anak');
+      siswaTerpilihId = select.value;
+      const anak = daftarAnak.find(a => a.id === siswaTerpilihId);
+      document.getElementById('nama-anak-aktif').textContent = anak ? anak.nama_lengkap : '-';
+      muatDataAnak();
+    }
+
+    async function muatDataAnak() {
+      if (!siswaTerpilihId) return;
+      const semester = document.getElementById('filter-semester').value;
+
+      // 1. Muat Nilai Rapor Anak
+      const tbodyRapor = document.getElementById('tbody-rapor');
+      const { data: rapor } = await db
+        .from('nilai_rapor')
+        .select('*')
+        .eq('siswa_id', siswaTerpilihId)
+        .eq('semester', semester)
+        .order('mapel', { ascending: true });
+
+      if (!rapor || rapor.length === 0) {
+        tbodyRapor.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b;">Belum ada nilai rapor pada semester ' + amanHtml(semester) + '.</td></tr>';
+        document.getElementById('rata-rata-rapor').textContent = '0';
+      } else {
+        let total = 0;
+        tbodyRapor.innerHTML = rapor.map((r, idx) => {
+          total += Number(r.nilai_akhir);
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td><strong>${amanHtml(r.mapel)}</strong></td>
+              <td>${r.nilai_tugas}</td>
+              <td>${r.nilai_uts}</td>
+              <td>${r.nilai_uas}</td>
+              <td><strong>${r.nilai_akhir}</strong></td>
+              <td><span class="badge">${hitungPredikat(r.nilai_akhir)}</span></td>
+              <td>${amanHtml(r.deskripsi || '-')}</td>
+            </tr>
+          `;
+        }).join('');
+        document.getElementById('rata-rata-rapor').textContent = (total / rapor.length).toFixed(2);
+      }
+
+      // 2. Muat Nilai Ujian CAT Anak
+      const tbodyCat = document.getElementById('tbody-cat');
+      const { data: hasilCat } = await db
+        .from('hasil_ujian')
+        .select('*, paket_ujian(judul, mapel)')
+        .eq('siswa_id', siswaTerpilihId)
+        .order('waktu_selesai', { ascending: false });
+
+      if (!hasilCat || hasilCat.length === 0) {
+        tbodyCat.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">Belum ada riwayat ujian CAT.</td></tr>';
+      } else {
+        tbodyCat.innerHTML = hasilCat.map((h, idx) => {
+          const tgl = h.waktu_selesai
+            ? new Date(h.waktu_selesai).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+            : '-';
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td><strong>${amanHtml(h.paket_ujian?.judul || '-')}</strong></td>
+              <td>${amanHtml(h.paket_ujian?.mapel || '-')}</td>
+              <td>${h.jumlah_benar} / ${h.total_soal}</td>
+              <td><span class="badge">${h.skor}</span></td>
+              <td>${amanHtml(tgl)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    document.getElementById('btn-logout').addEventListener('click', async function () {
+      await db.auth.signOut();
+      window.location.href = 'login.html';
+    });
+
+    cekAksesOrtu();
+  </script>
+
+</body>
+</html>
