@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login Portal SIAKAD - SMP Nusantara Cendekia</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --bg: #f1f5f9;
+      --text: #1e293b;
+      --muted: #64748b;
+      --white: #ffffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      color: var(--text);
+    }
+
+    .login-card {
+      background: var(--white);
+      width: 100%;
+      max-width: 420px;
+      padding: 2.25rem;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .brand { text-align: center; margin-bottom: 1.75rem; }
+    .brand h1 { font-size: 1.4rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .brand p { font-size: 0.9rem; color: var(--muted); }
+
+    .form-group { margin-bottom: 1.15rem; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.4rem; }
+    input {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    input:focus { outline: none; border-color: var(--primary-light); }
+
+    button {
+      width: 100%;
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      padding: 0.85rem;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 0.5rem;
+    }
+    button:hover { background: var(--primary-light); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    .alert {
+      margin-top: 1rem;
+      padding: 0.85rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-info { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.9rem;
+      color: var(--primary-light);
+      text-decoration: none;
+    }
+    .back-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <div class="login-card">
+    <div class="brand">
+      <h1>Portal SIAKAD SMP</h1>
+      <p>Masuk sebagai Admin, Guru, Siswa, atau Wali Murid</p>
+    </div>
+
+    <form id="form-login">
+      <div class="form-group">
+        <label for="email">Alamat Email</label>
+        <input type="email" id="email" placeholder="contoh@sekolah.sch.id" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Kata Sandi</label>
+        <input type="password" id="password" placeholder="Masukkan kata sandi" required>
+      </div>
+
+      <button type="submit" id="btn-login">Masuk ke Sistem</button>
+    </form>
+
+    <div id="status-box" class="alert"></div>
+
+    <a href="index.html" class="back-link">&larr; Kembali ke Beranda Sekolah</a>
+  </div>
+
+  <script>
+    // =========================================================================
+    // TEMPEL PROJECT URL DAN PUBLISHABLE KEY SUPABASE MILIKMU DI BAWAH INI
+    // =========================================================================
+    const SUPABASE_URL = 'TEMPEL_PROJECT_URL_SUPABASE_DISINI';
+    const SUPABASE_KEY = 'TEMPEL_PUBLISHABLE_KEY_SUPABASE_DISINI';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const form = document.getElementById('form-login');
+    const btnLogin = document.getElementById('btn-login');
+    const statusBox = document.getElementById('status-box');
+
+    function tampilkanPesan(teks, tipe) {
+      statusBox.className = 'alert ' + (tipe === 'error' ? 'alert-error' : 'alert-info');
+      statusBox.textContent = teks;
+      statusBox.style.display = 'block';
+    }
+
+    // Jika sudah pernah login sebelumnya, langsung arahkan sesuai peran
+    async function cekSesiAktif() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        arahkanSesuaiRole(session.user.id);
+      }
+    }
+
+    async function arahkanSesuaiRole(userId) {
+      const { data: profil, error } = await db
+        .from('profiles')
+        .select('role')
+        .eq('id', userId)
+        .single();
+
+      if (error || !profil) {
+        tampilkanPesan('Profil pengguna tidak ditemukan. Hubungi administrator.', 'error');
+        await db.auth.signOut();
+        return;
+      }
+
+      if (profil.role === 'admin') {
+        window.location.href = 'admin.html';
+      } else {
+        tampilkanPesan('Login berhasil sebagai ' + profil.role.toUpperCase() + '. Halaman dashboard untuk peran ini akan dibuat pada fase berikutnya.', 'info');
+      }
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      btnLogin.disabled = true;
+      btnLogin.textContent = 'Memeriksa akun...';
+      statusBox.style.display = 'none';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        const pesan = error.message === 'Invalid login credentials'
+          ? 'Email atau kata sandi salah.'
+          : 'Gagal masuk: ' + error.message;
+        tampilkanPesan(pesan, 'error');
+        btnLogin.disabled = false;
+        btnLogin.textContent = 'Masuk ke Sistem';
+        return;
+      }
+
+      await arahkanSesuaiRole(data.user.id);
+      btnLogin.disabled = false;
+      btnLogin.textContent = 'Masuk ke Sistem';
+    });
+
+    cekSesiAktif();
+  </script>
+
+</body>
+</html>
