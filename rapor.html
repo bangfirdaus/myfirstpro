@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Rapor Akademik - SIAKAD SMP</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --bg: #f8fafc;
+      --text: #1e293b;
+      --muted: #64748b;
+      --white: #ffffff;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    body.loading { visibility: hidden; }
+
+    nav {
+      background: var(--primary);
+      color: var(--white);
+      padding: 1rem 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .nav-title { font-weight: 700; font-size: 1.1rem; }
+    .nav-right { display: flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; }
+    .nav-btn {
+      background: rgba(255,255,255,0.15);
+      color: var(--white);
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 0.4rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.28); }
+    .btn-danger-nav:hover { background: var(--danger); border-color: var(--danger); }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 5%; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+      margin-bottom: 1.5rem;
+    }
+    .panel h3 { color: var(--primary); margin-bottom: 1rem; font-size: 1.1rem; }
+
+    .form-group { margin-bottom: 0.9rem; }
+    label { display: block; font-size: 0.86rem; font-weight: 600; margin-bottom: 0.3rem; }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.93rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.65rem; }
+
+    .btn {
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      padding: 0.75rem 1.2rem;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn:hover { background: var(--primary-light); }
+    .btn-sm-del {
+      background: #fee2e2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.8rem 0.95rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f1f5f9; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+
+    .badge-predikat {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      background: #dbeafe;
+      color: var(--primary);
+    }
+
+    .rapor-kop {
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 1rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .hidden { display: none; }
+
+    /* Pengaturan khusus saat mencetak rapor (PDF / Printer) */
+    @media print {
+      nav, .no-print { display: none !important; }
+      body { background: #ffffff; }
+      .container { max-width: 100%; padding: 0; }
+      .panel { border: none; box-shadow: none; padding: 0; }
+      th, td { border: 1px solid #94a3b8; }
+    }
+  </style>
+</head>
+<body class="loading">
+
+  <nav>
+    <div class="nav-title">SIAKAD SMP &mdash; E-Rapor Akademik</div>
+    <div class="nav-right">
+      <a href="#" id="link-kembali" class="nav-btn">&larr; Dashboard Utama</a>
+      <button class="nav-btn btn-danger-nav" id="btn-logout">Keluar</button>
+    </div>
+  </nav>
+
+  <main class="container">
+
+    <!-- TAMPILAN GURU & ADMIN: INPUT NILAI RAPOR -->
+    <section id="view-guru" class="hidden">
+      <div class="grid-2">
+        <div>
+          <!-- Form Input Nilai Rapor -->
+          <div class="panel">
+            <h3>Input / Perbarui Nilai Rapor</h3>
+            <form id="form-rapor">
+              <div class="form-group">
+                <label>Pilih Siswa</label>
+                <select id="pilih_siswa" required>
+                  <option value="">Memuat daftar siswa...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Mata Pelajaran</label>
+                <input type="text" id="mapel_rapor" placeholder="Contoh: Ilmu Pengetahuan Alam" required>
+              </div>
+              <div class="row-2">
+                <div class="form-group">
+                  <label>Semester</label>
+                  <select id="semester_rapor" required>
+                    <option value="Ganjil">Ganjil</option>
+                    <option value="Genap">Genap</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Tahun Ajaran</label>
+                  <input type="text" id="tahun_ajaran" value="2026/2027" required>
+                </div>
+              </div>
+              <div class="row-3">
+                <div class="form-group">
+                  <label>Tugas (30%)</label>
+                  <input type="number" id="nilai_tugas" min="0" max="100" step="0.01" value="80" required>
+                </div>
+                <div class="form-group">
+                  <label>UTS (30%)</label>
+                  <input type="number" id="nilai_uts" min="0" max="100" step="0.01" value="80" required>
+                </div>
+                <div class="form-group">
+                  <label>UAS (40%)</label>
+                  <input type="number" id="nilai_uas" min="0" max="100" step="0.01" value="80" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Deskripsi Capaian Kompetensi</label>
+                <textarea id="deskripsi_rapor" placeholder="Contoh: Sangat baik dalam memahami konsep dasar dan aktif berdiskusi."></textarea>
+              </div>
+              <button type="submit" class="btn" style="width: 100%;">Simpan Nilai Rapor</button>
+            </form>
+          </div>
+
+          <!-- Panel Khusus Admin: Hubungkan Akun Orang Tua & Siswa -->
+          <div id="panel-relasi-admin" class="panel hidden">
+            <h3>Hubungkan Akun Orang Tua & Siswa</h3>
+            <form id="form-relasi">
+              <div class="form-group">
+                <label>Pilih Akun Orang Tua / Wali</label>
+                <select id="pilih_ortu" required>
+                  <option value="">-- Pilih Akun Ortu --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Pilih Akun Siswa (Anak)</label>
+                <select id="pilih_anak" required>
+                  <option value="">-- Pilih Akun Siswa --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Status Hubungan</label>
+                <input type="text" id="hubungan_wali" value="Orang Tua / Wali" required>
+              </div>
+              <button type="submit" class="btn" style="width: 100%;">Tautkan Akun</button>
+            </form>
+            <div id="daftar-relasi" style="margin-top: 1rem; font-size: 0.85rem;"></div>
+          </div>
+        </div>
+
+        <!-- Tabel Daftar Nilai Rapor Tersimpan -->
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+            <h3 style="margin:0;">Daftar Nilai Rapor Tersimpan</h3>
+            <select id="filter_semester_guru" style="max-width: 170px;" onchange="muatTabelRaporGuru()">
+              <option value="">Semua Semester</option>
+              <option value="Ganjil">Semester Ganjil</option>
+              <option value="Genap">Semester Genap</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Siswa</th>
+                  <th>Mapel</th>
+                  <th>Sem / TA</th>
+                  <th>Tugas / UTS / UAS</th>
+                  <th>Nilai Akhir</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-rapor-guru">
+                <tr><td colspan="6" style="text-align:center; color:#64748b;">Memuat data rapor...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAMPILAN SISWA: LIHAT & CETAK RAPOR SENDIRI -->
+    <section id="view-siswa" class="hidden">
+      <div class="panel">
+        <div class="rapor-kop">
+          <div>
+            <h2 style="color: var(--primary);">SMP NUSANTARA CENDEKIA</h2>
+            <p style="color: var(--muted); font-size: 0.92rem;">Laporan Hasil Belajar Peserta Didik (E-Rapor)</p>
+            <p style="margin-top: 0.5rem;">Nama Siswa: <strong id="rapor-nama-siswa">-</strong></p>
+          </div>
+          <div class="no-print" style="display: flex; gap: 0.65rem; align-items: center;">
+            <select id="filter_semester_siswa" onchange="muatRaporSiswa()">
+              <option value="Ganjil">Semester Ganjil</option>
+              <option value="Genap">Semester Genap</option>
+            </select>
+            <button class="btn" onclick="window.print()">Cetak Rapor</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Mata Pelajaran</th>
+                <th>Tugas</th>
+                <th>UTS</th>
+                <th>UAS</th>
+                <th>Nilai Akhir</th>
+                <th>Predikat</th>
+                <th>Capaian Kompetensi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-rapor-siswa">
+              <tr><td colspan="8" style="text-align:center;">Memuat nilai rapor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top: 1.25rem; text-align: right; font-size: 0.95rem;">
+          Rata-rata Nilai Akhir: <strong id="rata-rata-siswa" style="color: var(--primary); font-size: 1.15rem;">0</strong>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // TEMPEL PROJECT URL DAN PUBLISHABLE KEY SUPABASE MILIKMU DI BAWAH INI
+    // =========================================================================
+    const SUPABASE_URL = 'https://yvozpyxlkifglwyuoroj.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nAGAt3dH-2CggYdB2Mmw6Q_FR9_ut5c';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let userAktif = null;
+    let profilAktif = null;
+    let petaNamaSiswa = {};
+    let petaNamaOrtu = {};
+
+    function amanHtml(teks) {
+      const div = document.createElement('div');
+      div.textContent = teks ?? '-';
+      return div.innerHTML;
+    }
+
+    function hitungPredikat(nilai) {
+      const n = Number(nilai);
+      if (n >= 90) return 'A (Sangat Baik)';
+      if (n >= 80) return 'B (Baik)';
+      if (n >= 70) return 'C (Cukup)';
+      return 'D (Perlu Bimbingan)';
+    }
+
+    async function inisialisasi() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) { window.location.href = 'login.html'; return; }
+
+      const { data: profil, error } = await db
+        .from('profiles')
+        .select('id, nama_lengkap, role')
+        .eq('id', user.id)
+        .single();
+
+      if (error || !profil) { window.location.href = 'login.html'; return; }
+
+      userAktif = user;
+      profilAktif = profil;
+
+      const linkKembali = document.getElementById('link-kembali');
+      if (profil.role === 'admin') linkKembali.href = 'admin.html';
+      else if (profil.role === 'guru') linkKembali.href = 'guru.html';
+      else if (profil.role === 'siswa') linkKembali.href = 'siswa.html';
+      else { window.location.href = 'ortu.html'; return; }
+
+      document.body.classList.remove('loading');
+
+      if (profil.role === 'guru' || profil.role === 'admin') {
+        document.getElementById('view-guru').classList.remove('hidden');
+        await muatDaftarPengguna();
+        await muatTabelRaporGuru();
+        if (profil.role === 'admin') {
+          document.getElementById('panel-relasi-admin').classList.remove('hidden');
+          await muatDaftarRelasi();
+        }
+      } else if (profil.role === 'siswa') {
+        document.getElementById('view-siswa').classList.remove('hidden');
+        document.getElementById('rapor-nama-siswa').textContent = profil.nama_lengkap || user.email;
+        await muatRaporSiswa();
+      }
+    }
+
+    // --- LOGIKA UNTUK GURU & ADMIN ---
+    async function muatDaftarPengguna() {
+      const { data, error } = await db
+        .from('profiles')
+        .select('id, nama_lengkap, role')
+        .order('nama_lengkap', { ascending: true });
+
+      if (error) return;
+
+      const daftarSiswa = (data || []).filter(p => p.role === 'siswa');
+      const daftarOrtu = (data || []).filter(p => p.role === 'ortu');
+
+      petaNamaSiswa = {};
+      daftarSiswa.forEach(s => { petaNamaSiswa[s.id] = s.nama_lengkap || 'Tanpa Nama'; });
+
+      petaNamaOrtu = {};
+      daftarOrtu.forEach(o => { petaNamaOrtu[o.id] = o.nama_lengkap || 'Tanpa Nama'; });
+
+      const opsiSiswaHtml = '<option value="">-- Pilih Siswa --</option>' +
+        daftarSiswa.map(s => `<option value="${s.id}">${amanHtml(s.nama_lengkap)}</option>`).join('');
+
+      document.getElementById('pilih_siswa').innerHTML = opsiSiswaHtml;
+      document.getElementById('pilih_anak').innerHTML = opsiSiswaHtml;
+
+      document.getElementById('pilih_ortu').innerHTML = '<option value="">-- Pilih Akun Orang Tua --</option>' +
+        daftarOrtu.map(o => `<option value="${o.id}">${amanHtml(o.nama_lengkap)}</option>`).join('');
+    }
+
+    document.getElementById('form-rapor').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const tugas = parseFloat(document.getElementById('nilai_tugas').value) || 0;
+      const uts = parseFloat(document.getElementById('nilai_uts').value) || 0;
+      const uas = parseFloat(document.getElementById('nilai_uas').value) || 0;
+      const akhir = Number(((tugas * 0.3) + (uts * 0.3) + (uas * 0.4)).toFixed(2));
+
+      const payload = {
+        siswa_id: document.getElementById('pilih_siswa').value,
+        guru_id: userAktif.id,
+        mapel: document.getElementById('mapel_rapor').value.trim(),
+        semester: document.getElementById('semester_rapor').value,
+        tahun_ajaran: document.getElementById('tahun_ajaran').value.trim(),
+        nilai_tugas: tugas,
+        nilai_uts: uts,
+        nilai_uas: uas,
+        nilai_akhir: akhir,
+        deskripsi: document.getElementById('deskripsi_rapor').value.trim(),
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await db
+        .from('nilai_rapor')
+        .upsert(payload, { onConflict: 'siswa_id,mapel,semester,tahun_ajaran' });
+
+      if (error) { alert('Gagal menyimpan nilai rapor: ' + error.message); return; }
+
+      alert('Nilai rapor berhasil disimpan (Nilai Akhir: ' + akhir + ').');
+      document.getElementById('deskripsi_rapor').value = '';
+      muatTabelRaporGuru();
+    });
+
+    async function muatTabelRaporGuru() {
+      const tbody = document.getElementById('tbody-rapor-guru');
+      const filterSem = document.getElementById('filter_semester_guru').value;
+
+      let query = db.from('nilai_rapor').select('*').order('updated_at', { ascending: false });
+      if (filterSem) query = query.eq('semester', filterSem);
+
+      const { data, error } = await query;
+      if (error) { tbody.innerHTML = '<tr><td colspan="6" style="color:#dc2626;">Error: ' + amanHtml(error.message) + '</td></tr>'; return; }
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">Belum ada nilai rapor yang diinput.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map(r => `
+        <tr>
+          <td><strong>${amanHtml(petaNamaSiswa[r.siswa_id] || 'Siswa')}</strong></td>
+          <td>${amanHtml(r.mapel)}</td>
+          <td>${amanHtml(r.semester)} (${amanHtml(r.tahun_ajaran)})</td>
+          <td>${r.nilai_tugas} / ${r.nilai_uts} / ${r.nilai_uas}</td>
+          <td><span class="badge-predikat">${r.nilai_akhir}</span></td>
+          <td><button class="btn-sm-del" onclick="hapusRapor('${r.id}')">Hapus</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function hapusRapor(id) {
+      if (!confirm('Hapus data nilai rapor ini?')) return;
+      const { error } = await db.from('nilai_rapor').delete().eq('id', id);
+      if (error) { alert('Gagal menghapus: ' + error.message); return; }
+      muatTabelRaporGuru();
+    }
+
+    // Relasi Ortu - Siswa (Khusus Admin)
+    document.getElementById('form-relasi').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const payload = {
+        ortu_id: document.getElementById('pilih_ortu').value,
+        siswa_id: document.getElementById('pilih_anak').value,
+        hubungan: document.getElementById('hubungan_wali').value.trim()
+      };
+
+      const { error } = await db.from('relasi_ortu_siswa').insert([payload]);
+      if (error) { alert('Gagal menautkan akun: ' + error.message); return; }
+      muatDaftarRelasi();
+    });
+
+    async function muatDaftarRelasi() {
+      const wadah = document.getElementById('daftar-relasi');
+      const { data } = await db.from('relasi_ortu_siswa').select('*').order('created_at', { ascending: false });
+      if (!data || data.length === 0) {
+        wadah.innerHTML = '<p style="color:#64748b;">Belum ada akun orang tua yang ditautkan.</p>';
+        return;
+      }
+      wadah.innerHTML = data.map(item => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0; border-bottom:1px solid #e2e8f0;">
+          <span><strong>${amanHtml(petaNamaOrtu[item.ortu_id] || 'Ortu')}</strong> &rarr; ${amanHtml(petaNamaSiswa[item.siswa_id] || 'Siswa')}</span>
+          <button class="btn-sm-del" onclick="hapusRelasi('${item.id}')">Putus</button>
+        </div>
+      `).join('');
+    }
+
+    async function hapusRelasi(id) {
+      await db.from('relasi_ortu_siswa').delete().eq('id', id);
+      muatDaftarRelasi();
+    }
+
+    // --- LOGIKA UNTUK SISWA ---
+    async function muatRaporSiswa() {
+      const tbody = document.getElementById('tbody-rapor-siswa');
+      const semester = document.getElementById('filter_semester_siswa').value;
+
+      const { data, error } = await db
+        .from('nilai_rapor')
+        .select('*')
+        .eq('siswa_id', userAktif.id)
+        .eq('semester', semester)
+        .order('mapel', { ascending: true });
+
+      if (error) { tbody.innerHTML = '<tr><td colspan="8">Gagal memuat rapor: ' + amanHtml(error.message) + '</td></tr>'; return; }
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#64748b;">Nilai rapor semester ' + amanHtml(semester) + ' belum tersedia.</td></tr>';
+        document.getElementById('rata-rata-siswa').textContent = '0';
+        return;
+      }
+
+      let total = 0;
+      tbody.innerHTML = data.map((r, idx) => {
+        total += Number(r.nilai_akhir);
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${amanHtml(r.mapel)}</strong></td>
+            <td>${r.nilai_tugas}</td>
+            <td>${r.nilai_uts}</td>
+            <td>${r.nilai_uas}</td>
+            <td><strong>${r.nilai_akhir}</strong></td>
+            <td><span class="badge-predikat">${hitungPredikat(r.nilai_akhir)}</span></td>
+            <td>${amanHtml(r.deskripsi || '-')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('rata-rata-siswa').textContent = (total / data.length).toFixed(2);
+    }
+
+    document.getElementById('btn-logout').addEventListener('click', async function () {
+      await db.auth.signOut();
+      window.location.href = 'login.html';
+    });
+
+    inisialisasi();
+  </script>
+
+</body>
+</html>
