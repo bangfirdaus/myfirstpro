@@ -153,7 +153,8 @@
         return;
       }
 
- if (profil.role === 'admin') {
+ if (profil.role === 'admin') 
+ {
         window.location.href = 'admin.html';
       } else if (profil.role === 'guru') {
         window.location.href = 'guru.html';
@@ -162,7 +163,7 @@
       } else {
         tampilkanPesan('Login berhasil sebagai Wali Murid. Halaman Portal Orang Tua akan dibuat pada Fase 4.', 'info');
       }
-
+    }
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       btnLogin.disabled = true;
