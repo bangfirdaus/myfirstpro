@@ -153,12 +153,15 @@
         return;
       }
 
-      if (profil.role === 'admin') {
+ if (profil.role === 'admin') {
         window.location.href = 'admin.html';
+      } else if (profil.role === 'guru') {
+        window.location.href = 'guru.html';
+      } else if (profil.role === 'siswa') {
+        window.location.href = 'siswa.html';
       } else {
-        tampilkanPesan('Login berhasil sebagai ' + profil.role.toUpperCase() + '. Halaman dashboard untuk peran ini akan dibuat pada fase berikutnya.', 'info');
+        tampilkanPesan('Login berhasil sebagai Wali Murid. Halaman Portal Orang Tua akan dibuat pada Fase 4.', 'info');
       }
-    }
 
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
