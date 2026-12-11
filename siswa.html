@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ruang Ujian CAT Siswa - SIAKAD SMP</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --bg: #f1f5f9;
+      --text: #1e293b;
+      --muted: #64748b;
+      --white: #ffffff;
+      --border: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    body.loading { visibility: hidden; }
+
+    nav {
+      background: var(--primary);
+      color: var(--white);
+      padding: 0.95rem 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .nav-title { font-weight: 700; font-size: 1.05rem; }
+    .nav-right { display: flex; align-items: center; gap: 1rem; font-size: 0.9rem; }
+    .btn-logout {
+      background: rgba(255,255,255,0.15);
+      color: var(--white);
+      border: 1px solid rgba(255,255,255,0.35);
+      padding: 0.4rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .container { max-width: 1000px; margin: 0 auto; padding: 2rem 5%; }
+
+    /* Kartu Daftar Ujian */
+    .ujian-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 1.5rem;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card h3 { color: var(--primary); margin-bottom: 0.35rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.15rem; }
+
+    .btn {
+      background: var(--primary);
+      color: var(--white);
+      border: none;
+      padding: 0.75rem 1.2rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .btn:hover { background: var(--primary-light); }
+    .btn-submit { background: var(--success); }
+    .btn-submit:hover { background: #15803d; }
+    .btn-outline {
+      background: var(--white);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .skor-box {
+      background: #dcfce7;
+      color: #166534;
+      padding: 0.75rem;
+      border-radius: 8px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* Tampilan Ruang Ujian CAT */
+    .cat-header {
+      background: var(--white);
+      padding: 1rem 1.5rem;
+      border-radius: 12px;
+      margin-bottom: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .timer-box {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 2px solid var(--primary-light);
+      padding: 0.45rem 1rem;
+      border-radius: 8px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-box.kritis {
+      background: #fee2e2;
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .cat-layout {
+      display: grid;
+      grid-template-columns: 1fr 250px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) { .cat-layout { grid-template-columns: 1fr; } }
+
+    .soal-panel, .nav-panel {
+      background: var(--white);
+      padding: 1.5rem;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .pertanyaan-teks { font-size: 1.08rem; margin: 0.85rem 0 1.25rem; white-space: pre-line; }
+
+    .opsi-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 9px;
+      margin-bottom: 0.75rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .opsi-label:hover { border-color: var(--primary-light); background: #f8fafc; }
+    .opsi-label.terpilih { border-color: var(--primary); background: #eff6ff; font-weight: 600; }
+    .opsi-label input { margin-top: 0.25rem; accent-color: var(--primary); }
+
+    .nav-soal-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+    }
+    .num-btn {
+      padding: 0.5rem 0;
+      border: 1px solid var(--border);
+      background: var(--white);
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .num-btn.terjawab { background: #dbeafe; border-color: var(--primary-light); color: var(--primary); }
+    .num-btn.aktif { background: var(--primary); color: var(--white); border-color: var(--primary); }
+
+    .soal-footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body class="loading">
+
+  <nav>
+    <div class="nav-title">SIAKAD SMP &mdash; Ruang Ujian CAT</div>
+    <div class="nav-right">
+      <span id="siswa-name">Memuat...</span>
+      <button class="btn-logout" id="btn-logout">Keluar</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- TAMPILAN 1: DAFTAR UJIAN TERSEDIA -->
+    <section id="view-daftar">
+      <h2 style="color: var(--primary); margin-bottom: 0.35rem;">Daftar Ujian Aktif</h2>
+      <p style="color: var(--muted); margin-bottom: 1.5rem;">Pilih ujian yang tersedia untuk mulai mengerjakan.</p>
+      <div id="daftar-ujian" class="ujian-grid">Memuat daftar ujian...</div>
+    </section>
+
+    <!-- TAMPILAN 2: HALAMAN MENGERJAKAN UJIAN CAT -->
+    <section id="view-cat" class="hidden">
+      <div class="cat-header">
+        <div>
+          <h3 id="cat-judul" style="color: var(--primary);">Judul Ujian</h3>
+          <small id="cat-mapel" style="color: var(--muted);">Mata Pelajaran</small>
+        </div>
+        <div class="timer-box" id="timer-display">00:00</div>
+      </div>
+
+      <div class="cat-layout">
+        <div class="soal-panel">
+          <div style="font-size: 0.88rem; font-weight: 700; color: var(--muted);" id="nomor-label">Soal 1 dari 10</div>
+          <div class="pertanyaan-teks" id="pertanyaan-teks"></div>
+          <div id="opsi-container"></div>
+
+          <div class="soal-footer">
+            <button class="btn btn-outline" id="btn-prev" onclick="pindahSoal(-1)">&larr; Sebelumnya</button>
+            <button class="btn" id="btn-next" onclick="pindahSoal(1)">Berikutnya &rarr;</button>
+          </div>
+        </div>
+
+        <div class="nav-panel">
+          <strong style="font-size: 0.92rem;">Navigasi Nomor Soal</strong>
+          <div class="nav-soal-grid" id="nav-soal-grid"></div>
+          <button class="btn btn-submit" id="btn-kumpulkan" style="width: 100%; margin-top: 1.25rem;" onclick="konfirmasiSelesai()">
+            Kumpulkan Jawaban
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAMPILAN 3: HASIL NILAI SETELAH SUBMIT -->
+    <section id="view-hasil" class="hidden">
+      <div class="card" style="max-width: 500px; margin: 2rem auto; text-align: center; padding: 2.25rem;">
+        <h2 style="color: var(--success); margin-bottom: 0.5rem;">Ujian Selesai Dikumpulkan!</h2>
+        <p style="color: var(--muted); margin-bottom: 1.5rem;">Jawabanmu telah diperiksa dan dinilai otomatis oleh server.</p>
+        <div style="font-size: 3rem; font-weight: 800; color: var(--primary);" id="hasil-skor">0</div>
+        <p style="margin-bottom: 1.5rem; font-weight: 600;" id="hasil-detail">Benar 0 dari 0 soal</p>
+        <button class="btn" onclick="kembaliKeDaftar()">Kembali ke Daftar Ujian</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // TEMPEL PROJECT URL DAN PUBLISHABLE KEY SUPABASE MILIKMU DI BAWAH INI
+    // =========================================================================
+    const SUPABASE_URL = 'https://yvozpyxlkifglwyuoroj.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nAGAt3dH-2CggYdB2Mmw6Q_FR9_ut5c';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let siswaAktif = null;
+    let ujianAktif = null;
+    let daftarSoal = [];
+    let jawabanSiswa = {};
+    let indeksSoal = 0;
+    let intervalTimer = null;
+    let sedangMengirim = false;
+
+    function amanHtml(teks) {
+      const div = document.createElement('div');
+      div.textContent = teks ?? '-';
+      return div.innerHTML;
+    }
+
+    async function cekAksesSiswa() {
+      const { data: { user } } = await db.auth.getUser();
+      if (!user) { window.location.href = 'login.html'; return; }
+
+      const { data: profil } = await db
+        .from('profiles')
+        .select('nama_lengkap, role')
+        .eq('id', user.id)
+        .single();
+
+      if (!profil || profil.role !== 'siswa') {
+        alert('Halaman ini khusus untuk akun Siswa.');
+        window.location.href = 'login.html';
+        return;
+      }
+
+      siswaAktif = user;
+      document.getElementById('siswa-name').textContent = 'Siswa: ' + (profil.nama_lengkap || user.email);
+      document.body.classList.remove('loading');
+      muatDaftarUjian();
+    }
+
+    // 1. Tampilkan daftar ujian aktif & status pengerjaan siswa
+    async function muatDaftarUjian() {
+      const wadah = document.getElementById('daftar-ujian');
+      wadah.innerHTML = 'Memuat daftar ujian...';
+
+      const [{ data: daftarUjian, error: errUjian }, { data: riwayatHasil }] = await Promise.all([
+        db.from('paket_ujian').select('*').eq('aktif', true).order('created_at', { ascending: false }),
+        db.from('hasil_ujian').select('*').eq('siswa_id', siswaAktif.id)
+      ]);
+
+      if (errUjian) { wadah.innerHTML = 'Gagal memuat ujian: ' + amanHtml(errUjian.message); return; }
+      if (!daftarUjian || daftarUjian.length === 0) {
+        wadah.innerHTML = '<p style="color:#64748b;">Saat ini belum ada ujian aktif.</p>';
+        return;
+      }
+
+      const petaHasil = {};
+      (riwayatHasil || []).forEach(h => { petaHasil[h.ujian_id] = h; });
+
+      wadah.innerHTML = daftarUjian.map(u => {
+        const sudah = petaHasil[u.id];
+        return `
+          <div class="card">
+            <div>
+              <h3>${amanHtml(u.judul)}</h3>
+              <div class="meta">Mapel: ${amanHtml(u.mapel)} &bull; Waktu: ${u.durasi_menit} Menit</div>
+            </div>
+            ${sudah
+              ? `<div class="skor-box">Selesai &mdash; Skor Anda: ${sudah.skor} (${sudah.jumlah_benar}/${sudah.total_soal} benar)</div>`
+              : `<button class="btn" onclick='mulaiUjian(${JSON.stringify(u)})'>Mulai Ujian</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 2. Mulai Sesi Ujian CAT
+    async function mulaiUjian(ujian) {
+      // Ambil soal dari VIEW soal_ujian_siswa (tanpa kunci jawaban)
+      const { data: soal, error } = await db
+        .from('soal_ujian_siswa')
+        .select('*')
+        .eq('ujian_id', ujian.id)
+        .order('nomor_urut', { ascending: true });
+
+      if (error || !soal || soal.length === 0) {
+        alert('Soal ujian belum tersedia atau gagal dimuat.');
+        return;
+      }
+
+      ujianAktif = ujian;
+      daftarSoal = soal;
+      indeksSoal = 0;
+      sedangMengirim = false;
+
+      // Pulihkan jawaban & sisa waktu dari localStorage jika browser sempat ter-refresh
+      const kunciStorage = `cat_${siswaAktif.id}_${ujian.id}`;
+      const tersimpan = JSON.parse(localStorage.getItem(kunciStorage) || 'null');
+      const waktuSelesaiMs = tersimpan?.deadlineMs || (Date.now() + ujian.durasi_menit * 60 * 1000);
+      jawabanSiswa = tersimpan?.jawaban || {};
+
+      localStorage.setItem(kunciStorage, JSON.stringify({
+        deadlineMs: waktuSelesaiMs,
+        jawaban: jawabanSiswa
+      }));
+
+      document.getElementById('cat-judul').textContent = ujian.judul;
+      document.getElementById('cat-mapel').textContent = 'Mata Pelajaran: ' + ujian.mapel;
+      document.getElementById('view-daftar').classList.add('hidden');
+      document.getElementById('view-hasil').classList.add('hidden');
+      document.getElementById('view-cat').classList.remove('hidden');
+
+      renderSoal();
+      jalankanTimer(waktuSelesaiMs);
+    }
+
+    function jalankanTimer(deadlineMs) {
+      clearInterval(intervalTimer);
+      const timerEl = document.getElementById('timer-display');
+
+      function updateTick() {
+        const sisaDetik = Math.max(0, Math.floor((deadlineMs - Date.now()) / 1000));
+        const menit = String(Math.floor(sisaDetik / 60)).padStart(2, '0');
+        const detik = String(sisaDetik % 60).padStart(2, '0');
+        timerEl.textContent = `${menit}:${detik}`;
+
+        if (sisaDetik <= 120) timerEl.classList.add('kritis');
+        else timerEl.classList.remove('kritis');
+
+        if (sisaDetik <= 0) {
+          clearInterval(intervalTimer);
+          kirimJawabanKeServer(true);
+        }
+      }
+
+      updateTick();
+      intervalTimer = setInterval(updateTick, 1000);
+    }
+
+    function renderSoal() {
+      const soal = daftarSoal[indeksSoal];
+      document.getElementById('nomor-label').textContent = `Soal ${indeksSoal + 1} dari ${daftarSoal.length}`;
+      document.getElementById('pertanyaan-teks').textContent = soal.pertanyaan;
+
+      const opsiList = [
+        { kode: 'A', teks: soal.opsi_a },
+        { kode: 'B', teks: soal.opsi_b },
+        { kode: 'C', teks: soal.opsi_c },
+        { kode: 'D', teks: soal.opsi_d }
+      ];
+
+      const jawabanTerpilih = jawabanSiswa[soal.id] || '';
+      document.getElementById('opsi-container').innerHTML = opsiList.map(o => `
+        <label class="opsi-label ${jawabanTerpilih === o.kode ? 'terpilih' : ''}" onclick="pilihJawaban('${soal.id}', '${o.kode}')">
+          <input type="radio" name="opsi_soal" value="${o.kode}" ${jawabanTerpilih === o.kode ? 'checked' : ''}>
+          <span><strong>${o.kode}.</strong> ${amanHtml(o.teks)}</span>
+        </label>
+      `).join('');
+
+      document.getElementById('btn-prev').disabled = indeksSoal === 0;
+      document.getElementById('btn-next').disabled = indeksSoal === daftarSoal.length - 1;
+
+      renderNavigasiNomor();
+    }
+
+    function pilihJawaban(soalId, kodeOpsi) {
+      jawabanSiswa[soalId] = kodeOpsi;
+      const kunciStorage = `cat_${siswaAktif.id}_${ujianAktif.id}`;
+      const lama = JSON.parse(localStorage.getItem(kunciStorage) || '{}');
+      localStorage.setItem(kunciStorage, JSON.stringify({ ...lama, jawaban: jawabanSiswa }));
+      renderSoal();
+    }
+
+    function pindahSoal(arah) {
+      const baru = indeksSoal + arah;
+      if (baru >= 0 && baru < daftarSoal.length) {
+        indeksSoal = baru;
+        renderSoal();
+      }
+    }
+
+    function renderNavigasiNomor() {
+      const grid = document.getElementById('nav-soal-grid');
+      grid.innerHTML = daftarSoal.map((s, idx) => {
+        const sudahDijawab = Boolean(jawabanSiswa[s.id]);
+        const kelasAktif = idx === indeksSoal ? 'aktif' : (sudahDijawab ? 'terjawab' : '');
+        return `<button class="num-btn ${kelasAktif}" onclick="lompatKeSoal(${idx})">${idx + 1}</button>`;
+      }).join('');
+    }
+
+    function lompatKeSoal(idx) {
+      indeksSoal = idx;
+      renderSoal();
+    }
+
+    function konfirmasiSelesai() {
+      const terjawab = Object.keys(jawabanSiswa).length;
+      const pesan = terjawab < daftarSoal.length
+        ? `Baru ${terjawab} dari ${daftarSoal.length} soal dijawab. Yakin ingin mengumpulkan jawaban sekarang?`
+        : 'Semua soal sudah dijawab. Kumpulkan jawaban sekarang?';
+      if (confirm(pesan)) {
+        kirimJawabanKeServer(false);
+      }
+    }
+
+    // 3. Kirim Jawaban ke Fungsi RPC Supabase untuk Dinilai di Server
+    async function kirimJawabanKeServer(otomatisWaktuHabis) {
+      if (sedangMengirim) return;
+      sedangMengirim = true;
+      clearInterval(intervalTimer);
+
+      const btnKumpul = document.getElementById('btn-kumpulkan');
+      btnKumpul.disabled = true;
+      btnKumpul.textContent = otomatisWaktuHabis ? 'Waktu Habis! Menilai...' : 'Menilai jawaban...';
+
+      const { data, error } = await db.rpc('submit_ujian_cat', {
+        p_ujian_id: ujianAktif.id,
+        p_jawaban: jawabanSiswa
+      });
+
+      localStorage.removeItem(`cat_${siswaAktif.id}_${ujianAktif.id}`);
+
+      if (error) {
+        alert('Terjadi kendala saat menyimpan hasil ujian: ' + error.message);
+        kembaliKeDaftar();
+        return;
+      }
+
+      document.getElementById('hasil-skor').textContent = data.skor;
+      document.getElementById('hasil-detail').textContent = `Benar ${data.jumlah_benar} dari ${data.total_soal} soal`;
+      document.getElementById('view-cat').classList.add('hidden');
+      document.getElementById('view-hasil').classList.remove('hidden');
+    }
+
+    function kembaliKeDaftar() {
+      ujianAktif = null;
+      document.getElementById('view-cat').classList.add('hidden');
+      document.getElementById('view-hasil').classList.add('hidden');
+      document.getElementById('view-daftar').classList.remove('hidden');
+      muatDaftarUjian();
+    }
+
+    document.getElementById('btn-logout').addEventListener('click', async function () {
+      await db.auth.signOut();
+      window.location.href = 'login.html';
+    });
+
+    cekAksesSiswa();
+  </script>
+
+</body>
+</html>
